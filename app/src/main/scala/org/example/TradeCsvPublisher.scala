@@ -18,9 +18,6 @@ object TradeCsvPublisher {
     }
 
     // Publish all JSON messages to AMPS
-    TradePublisher.publishMessages(
-      "trade-input",
-      jsonMessages
-    )
+    TradePublisher.publishMessages("trade-input", jsonMessages)
   }
 }
