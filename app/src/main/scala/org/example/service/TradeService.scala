@@ -3,7 +3,6 @@ package org.example.service
 import java.sql.SQLException
 import org.example.model.{Trade, TradeResponse}
 import org.example.repository.TradeRepository
-//import java.sql.BatchUpdateException
 
 object TradeService {
   def processTrade(trade: Trade): TradeResponse = {
@@ -29,7 +28,6 @@ object TradeService {
               "Trade insertion failed"
             )
           }
-
         } catch {                                          //Handles database errors so that an exception does not simply terminate the processing logic.
           case e: SQLException if                          //Handle duplicate trade
             e.getErrorCode == 2627 || e.getErrorCode == 2601 =>
@@ -91,7 +89,9 @@ object TradeService {
         successResponses ++ invalidResponses
 
       } catch {
-        case _: SQLException =>
+        case e: SQLException =>
+          println("Batch insertion failed: " + e.getMessage)
+
           val databaseResponses = validTrades.map(processTrade)
           databaseResponses ++ invalidResponses
       }

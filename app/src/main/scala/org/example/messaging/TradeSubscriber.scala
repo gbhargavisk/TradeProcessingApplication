@@ -1,4 +1,3 @@
-
 package org.example.messaging
 
 import com.crankuptheamps.client.Client
@@ -11,7 +10,6 @@ import java.util.concurrent.{Executors, TimeUnit}
 import scala.util.control.NonFatal
 
 object TradeSubscriber {
-
   def main(args: Array[String]): Unit = {
 
     val client = new Client("TradeProcessingSubscriber")
@@ -32,21 +30,32 @@ object TradeSubscriber {
       TradePublisher.withPublisher { publish =>
 
         def flushBatch(): Unit = lock.synchronized {
+
           if (tradeBuffer.nonEmpty) {
 
             val trades = tradeBuffer.toList
-            tradeBuffer.clear()
 
-            val responses = TradeService.processTradesBatch(trades)
+            try {
+              val responses = TradeService.processTradesBatch(trades)
 
-            responses.foreach { response =>
-              val responseJson =
-                TradeJson.responseToJson(response)
+              responses.foreach { response =>
+                val responseJson =
+                  TradeJson.responseToJson(response)
 
-              publish("trade-responses", responseJson)
+                publish("trade-responses", responseJson)
+              }
+
+              // Clear only after successful processing
+              // and response publishing.
+              tradeBuffer.clear()
+
+              println(s"Batch processed: ${trades.size} trades")
+
+            } catch {
+              case NonFatal(e) =>
+                println("Batch processing error: " + e.getMessage)
+                println("Batch retained for retry.")
             }
-
-            println(s"Batch processed: ${trades.size} trades")
           }
         }
 

@@ -3,7 +3,6 @@ package org.example.repository
 import org.example.config.DatabaseConfig
 import org.example.model.Trade
 
-import java.sql.SQLException
 import scala.util.Using                 //Using automatically closes resources such as database connections and prepared statements, even if an exception occurs.
 
 object TradeRepository {
@@ -63,7 +62,7 @@ object TradeRepository {
         }
 
       } catch {
-        case e: SQLException =>
+        case e: Exception =>
           conn.rollback()
           throw e
       }
