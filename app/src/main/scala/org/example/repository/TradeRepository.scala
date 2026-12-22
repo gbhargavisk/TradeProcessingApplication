@@ -28,6 +28,45 @@ object TradeRepository {
       }
     }
   }
+
+  def findExistingTradeIds(tradeIds: List[String]): Set[String] = {
+
+    if (tradeIds.isEmpty) {
+      Set.empty[String]
+    } else {
+
+      val connection = DatabaseConfig.getConnection()
+
+      Using.resource(connection) { conn =>
+
+        val placeholders =
+          List.fill(tradeIds.size)("?").mkString(",")
+
+        val query =
+          s"SELECT tradeId FROM Trades WHERE tradeId IN ($placeholders)"
+
+        Using.resource(conn.prepareStatement(query)) { statement =>
+
+          tradeIds.zipWithIndex.foreach {
+            case (id, index) =>
+              statement.setString(index + 1, id)
+          }
+
+          Using.resource(statement.executeQuery()) { rs =>
+
+            val existingIds = scala.collection.mutable.Set.empty[String]
+
+            while (rs.next()) {
+              existingIds += rs.getString("tradeId")
+            }
+
+            existingIds.toSet
+          }
+        }
+      }
+    }
+  }
+
   def insertTradesBatch(trades: List[Trade]): Array[Int] = {
 
     val connection = DatabaseConfig.getConnection()

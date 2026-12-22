@@ -56,6 +56,7 @@ object TradeService {
         )
     }
   }
+
   def processTradesBatch(trades: List[Trade]): List[TradeResponse] = {
 
     val validationResults = trades.map { trade =>
@@ -71,30 +72,73 @@ object TradeService {
         TradeResponse(trade.tradeId, "REJECTED", errorMessage)
     }
 
-    if (validTrades.isEmpty) {
-      invalidResponses
-    } else {
-      try {
-        val results = TradeRepository.insertTradesBatch(validTrades)
+    // Find IDs that already exist in the database
+    val existingIds =
+      TradeRepository.findExistingTradeIds(
+        validTrades.map(_.tradeId).distinct
+      )
 
-        val successResponses = validTrades.zip(results).map {
-          case (trade, result) =>
-            if (result == 1 || result == java.sql.Statement.SUCCESS_NO_INFO) {
-              TradeResponse(trade.tradeId, "SUCCESS", "Trade inserted successfully")
-            } else {
-              TradeResponse(trade.tradeId, "FAILED", "Trade insertion failed")
-            }
-        }
+    val seenIds = scala.collection.mutable.Set.empty[String]
+    seenIds ++= existingIds
 
-        successResponses ++ invalidResponses
+    val newTrades = scala.collection.mutable.ListBuffer.empty[Trade]
+    val duplicateResponses = scala.collection.mutable.ListBuffer.empty[TradeResponse]
 
-      } catch {
-        case e: SQLException =>
-          println("Batch insertion failed: " + e.getMessage)
+    // Identify existing and repeated IDs
+    validTrades.foreach { trade =>
 
-          val databaseResponses = validTrades.map(processTrade)
-          databaseResponses ++ invalidResponses
+      if (seenIds.add(trade.tradeId)) {
+        newTrades += trade
+      } else {
+        duplicateResponses += TradeResponse(
+          trade.tradeId,
+          "DUPLICATE",
+          "Trade ID already exists"
+        )
       }
     }
+
+    // Insert only new trades
+    val successResponses =
+      if (newTrades.isEmpty) {
+        List.empty[TradeResponse]
+      } else {
+        try {
+
+          val results =
+            TradeRepository.insertTradesBatch(newTrades.toList)
+
+          newTrades.zip(results).map {
+            case (trade, result) =>
+
+              if (
+                result == 1 ||
+                  result == java.sql.Statement.SUCCESS_NO_INFO
+              ) {
+                TradeResponse(
+                  trade.tradeId,
+                  "SUCCESS",
+                  "Trade inserted successfully"
+                )
+              } else {
+                TradeResponse(
+                  trade.tradeId,
+                  "FAILED",
+                  "Trade insertion failed"
+                )
+              }
+          }.toList
+
+        } catch {
+          case e: SQLException =>
+
+            println("Unexpected batch insertion error: " + e.getMessage)
+
+            newTrades.toList.map(processTrade)
+        }
+      }
+
+    successResponses ++ duplicateResponses.toList ++ invalidResponses
   }
+
 }
