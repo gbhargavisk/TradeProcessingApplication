@@ -6,7 +6,7 @@ import org.example.service.TradeService
 import org.example.model.Trade
 
 import scala.collection.mutable.ArrayBuffer
-import java.util.concurrent.{Executors, TimeUnit}
+import java.util.concurrent.{Executors}
 import scala.util.control.NonFatal
 
 object TradeSubscriber {
@@ -59,24 +59,7 @@ object TradeSubscriber {
           }
         }
 
-        val scheduler =
-          Executors.newSingleThreadScheduledExecutor()
-
-        scheduler.scheduleAtFixedRate(
-          new Runnable {
-            override def run(): Unit = {
-              try {
-                flushBatch()
-              } catch {
-                case NonFatal(e) =>
-                  println("Scheduled batch processing error: " + e.getMessage)
-              }
-            }
-          },
-          2,
-          2,
-          TimeUnit.SECONDS
-        )
+        val scheduler = Executors.newSingleThreadScheduledExecutor()
 
         try {
           stream.forEach { message =>
